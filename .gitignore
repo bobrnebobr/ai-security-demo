@@ -1,0 +1,36 @@
+# Local environments, credentials and editor state
+.venv/
+.venv-*/
+venv/
+.env
+.env.*
+*.pem
+*.key
+.idea/
+.vscode/
+.DS_Store
+.ipynb_checkpoints/
+
+# Python caches and local databases
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.sqlite*
+*.db
+
+# Slides, model cards and generated demo assets
+/presentation/
+/output/
+/hf/README.md
+/hf/hub/README.md
+/hf/hub/banner.*
+/isolation/README.md
+*.pdf
+*.pptx
+*.pkl
+*.pickle
+*.pt
+*.pth
+*.bin
+*.safetensors

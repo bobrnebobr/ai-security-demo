@@ -1,0 +1,8 @@
+{
+  "model_type": "rickroll-demo",
+  "architectures": ["RickrollModel"],
+  "auto_map": {
+    "AutoConfig": "modeling_rickroll.RickrollConfig",
+    "AutoModel": "modeling_rickroll.RickrollModel"
+  }
+}
