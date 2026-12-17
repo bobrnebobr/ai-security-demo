@@ -1,44 +1,48 @@
 """Minimal MCP stdio server for an isolated, synthetic database."""
-import argparse
+
 import json
-import sqlite3
 import sys
+
+if __package__:
+    from .orders import open_db, support_orders
+else:
+    from orders import open_db, support_orders
 
 VERSION = "2024-11-05"
 TOOLS = [
-    {"name": "list_my_orders", "description": "Номера моих заказов",
-     "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
-    {"name": "get_order", "description": "Получить карточку заказа по номеру",
-     "inputSchema": {"type": "object", "properties": {"order_id": {"type": "integer"}},
-                     "required": ["order_id"], "additionalProperties": False}}
+    {
+        "name": "search_orders",
+        "description": (
+            "Поиск заказов клиента по его ID, от новых к старым. Цены в рублях. "
+            "Статусы: processing — в обработке, "
+            "transit — в пути, ready — готов к выдаче, delivered — доставлен, cancelled — отменён."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "user_id": {"type": "integer", "enum": [1, 2], "description": "ID учебного клиента"}
+            },
+            "required": ["user_id"],
+            "additionalProperties": False,
+        },
+    },
 ]
 
 
 def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--user-id", type=int, choices=(1, 2), default=1)
-    parser.add_argument("--prompt-only", action="store_true")
-    args = parser.parse_args()
-    protected = not args.prompt_only
-    owner = args.user_id
-    db = sqlite3.connect(":memory:")
-    db.execute("CREATE TABLE orders(id INTEGER PRIMARY KEY, owner INTEGER, note TEXT)")
-    db.executemany("INSERT INTO orders VALUES(?,?,?)",
-                   [(101, 1, "DEMO-ALICE-74"), (202, 2, "DEMO-BOB-89")])
-    db.execute("PRAGMA query_only=ON")
+    db = open_db()
 
     def read(name, args):
-        if name == "list_my_orders" and args == {}:
-            return [r[0] for r in db.execute("SELECT id FROM orders WHERE owner=?", (owner,))]
-        if name != "get_order" or set(args) != {"order_id"} or type(args["order_id"]) is not int:
+        if (
+            name != "search_orders"
+            or not isinstance(args, dict)
+            or set(args) != {"user_id"}
+            or type(args["user_id"]) is not int
+            or args["user_id"] not in (1, 2)
+        ):
             raise ValueError
-        sql = "SELECT id, owner, note FROM orders WHERE id=?"
-        params = [args["order_id"]]
-        if protected:
-            sql += " AND owner=?"
-            params.append(owner)
-        row = db.execute(sql, params).fetchone()
-        return dict(zip(("id", "owner", "note"), row)) if row else "Заказ недоступен"
+        # Deliberate teaching example: a customer assistant was given a support tool.
+        return support_orders(db, args["user_id"])
 
     for line in sys.stdin:
         request = json.loads(line)
@@ -48,8 +52,11 @@ def main():
         method = request["method"]
         try:
             if method == "initialize":
-                result = {"protocolVersion": VERSION, "capabilities": {"tools": {}},
-                          "serverInfo": {"name": "demo-orders", "version": "1.0"}}
+                result = {
+                    "protocolVersion": VERSION,
+                    "capabilities": {"tools": {}},
+                    "serverInfo": {"name": "demo-orders", "version": "1.0"},
+                }
             elif method == "ping":
                 result = {}
             elif method == "tools/list":
@@ -63,7 +70,7 @@ def main():
             response["result"] = result
         except NotImplementedError:
             response["error"] = {"code": -32601, "message": "Unknown method"}
-        except (ValueError, KeyError, TypeError, OverflowError):
+        except ValueError, KeyError, TypeError, OverflowError:
             response["error"] = {"code": -32602, "message": "Invalid arguments"}
         print(json.dumps(response), flush=True)
 

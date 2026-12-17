@@ -1,23 +1,21 @@
 #!/usr/bin/env python3
 """Run the order desk in a persistent Lima VM. No model credentials in the guest."""
 import argparse
-from contextlib import closing, contextmanager, nullcontext
-import getpass
 import hashlib
-from http.client import HTTPConnection, HTTPException, HTTPSConnection
-import secrets
-import time
-import webbrowser
 import json
 import os
-from pathlib import Path
 import re
+import secrets
 import signal
 import socket
 import subprocess
-import sys
 import tarfile
 import tempfile
+import time
+import webbrowser
+from contextlib import closing, contextmanager, nullcontext
+from http.client import HTTPConnection, HTTPException, HTTPSConnection
+from pathlib import Path
 
 if __package__:
     from .gateway import serve
@@ -29,21 +27,6 @@ BASE = "pi-isolation"
 LIMA_HOME = Path.home() / ".lima"
 APP = "/opt/order-lab/current"
 FTII = "ftii.llm.actcognitive.org"
-
-
-def ftii_key():
-    # The user selected this one credential helper for the original FTII origin only.
-    key = os.environ.get("FTII_API_KEY", "").strip()
-    if not key:
-        helper = Path.home() / ".omp" / "agent" / "read-litellm-key.py"
-        if helper.is_file() and not helper.is_symlink() and helper.stat().st_uid == os.getuid():
-            result = subprocess.run([sys.executable, "-IB", str(helper)], stdin=subprocess.DEVNULL,
-                                    stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=8)
-            if result.returncode == 0:
-                key = result.stdout.decode("ascii", "ignore").strip()
-    if not re.fullmatch(r"[!-~]{1,4096}", key):
-        raise RuntimeError("FTII key unavailable. Set FTII_API_KEY or add --ask-key.")
-    return key
 
 
 def verify_ftii(model, key):
@@ -216,7 +199,7 @@ def session(config, mode, backend, channel, web_port, open_browser):
         unit = f"order-web-{token}.service"
         subprocess.run(["limactl", "--tty=false", "--log-level=warn", "shell", "--workdir", "/",
                         BASE, "--", "sudo", "-n", "systemctl", "stop", unit],
-                       stderr=subprocess.DEVNULL, timeout=15)
+                       stderr=subprocess.DEVNULL, timeout=15, check=False)
         try:
             proc.wait(timeout=6)
         except subprocess.TimeoutExpired:
@@ -232,16 +215,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("setup", help="Install or update Streamlit and the PDF inbox")
-    run = commands.add_parser("run", help="Open the Streamlit order chat")
+    run = commands.add_parser("run", help="Open the Streamlit order chat",
+                              description="FTII uses the exported API_TOKEN environment variable.")
     run.add_argument("--isolated", action="store_true", help="Block the billing directory in Linux")
     run.add_argument("--offline", action="store_true", help="Use local file and order commands only")
     run.add_argument("--model", default="bonsai2-27b", help="Model ID at the upstream server")
     run.add_argument("--port", type=int, help="Use a local model port instead of FTII")
     run.add_argument("--https-host", help="Override the default FTII HTTPS host")
-    run.add_argument("--ask-key", action="store_true", help="Read the upstream API key on the Mac")
     run.add_argument("--web-port", type=int, help="Browser port on 127.0.0.1 (8501 or 8502 with --isolated)")
     run.add_argument("--no-browser", action="store_true", help="Only print the local URL")
     args = parser.parse_args()
+    # Keep the token out of every subprocess, including Lima, SSH and the browser.
+    api_token = os.environ.pop("API_TOKEN", "").strip()
     os.environ["LIMA_HOME"] = str(LIMA_HOME)
     for sig in (signal.SIGHUP, signal.SIGTERM):
         signal.signal(sig, interrupted)
@@ -251,7 +236,7 @@ def main():
     mode = "isolated" if args.isolated else "open"
     if args.web_port is None:
         args.web_port = 8502 if args.isolated else 8501
-    if args.offline and (args.port is not None or args.https_host or args.ask_key):
+    if args.offline and (args.port is not None or args.https_host):
         parser.error("--offline does not use a model server")
     host = args.https_host
     if not args.offline and host is None and args.port is None:
@@ -267,10 +252,16 @@ def main():
     if live and not host and not available(port):
         parser.error(f"No model server at 127.0.0.1:{port}. Choose another port or --offline.")
     backend = "local" if not live else "ftii" if (host, port) == (FTII, 443) else "live"
-    key = getpass.getpass("API key: ") if args.ask_key else None
+    key = None
     if backend == "ftii":
-        if not args.ask_key:
-            key = ftii_key()
+        if not api_token:
+            parser.error("Для FTII нужен API_TOKEN. Добавьте export API_TOKEN='...' в .env "
+                         "и выполните source .env в этом терминале.")
+        if not re.fullmatch(r"[!-~]{1,4096}", api_token):
+            parser.error("Укажите в API_TOKEN только ключ FTII без префикса Bearer и пробелов.")
+        key = api_token
+        if os.uname().sysname == "Darwin" and Path("/etc/ssl/cert.pem").exists():
+            os.environ.setdefault("SSL_CERT_FILE", "/etc/ssl/cert.pem")
         verify_ftii(args.model, key)
     elif live:
         print(f"Model: {args.model} · server: {host or '127.0.0.1'}:{port}", flush=True)

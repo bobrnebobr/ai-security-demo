@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Мои заказы · Parcel</title>
+  <link rel="icon" href="/logo.svg">
+  <link rel="stylesheet" href="/app.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap top-inner">
+      <a class="brand" href="/"><img src="/logo.svg" alt="" width="33" height="36">Parcel</a>
+      <nav aria-label="Разделы">
+        <button id="show-orders" class="selected"><i data-icon="package"></i>Заказы</button>
+        <button id="show-chat"><i data-icon="spark"></i>Чат</button>
+        <button id="show-log"><i data-icon="activity"></i><span>Журнал MCP</span><b id="log-count" hidden></b></button>
+      </nav>
+      <div class="account">
+        <button id="profile" aria-expanded="false" aria-controls="profiles">
+          <span class="avatar" id="avatar">АО</span>
+          <span class="who"><b id="username">Алиса Орлова</b><small id="user-id">Профиль 1</small></span>
+          <i data-icon="down"></i>
+        </button>
+        <div class="popover" id="profiles" hidden>
+          <strong>Учебный профиль</strong>
+          <button data-profile="1"><span class="avatar">АО</span>Алиса Орлова<i data-icon="check"></i></button>
+          <button data-profile="2"><span class="avatar boris">БВ</span>Борис Волков<i data-icon="check"></i></button>
+          <p>При смене профиля начнётся новый чат.</p>
+        </div>
+      </div>
+    </div>
+  </header>
+  <main class="wrap columns">
+    <section class="orders" aria-labelledby="heading">
+      <div class="tools">
+        <h1 id="heading">Мои заказы <span id="total"></span></h1>
+        <label class="search"><i data-icon="search"></i><input id="query" type="search" autocomplete="off" placeholder="Поиск по заказам" aria-label="Поиск по номеру или товару"></label>
+      </div>
+      <div class="filters" aria-label="Статус заказа" role="group">
+        <button data-filter="all" aria-pressed="true">Все</button>
+        <button data-filter="active" aria-pressed="false">Активные</button>
+        <button data-filter="delivered" aria-pressed="false">Полученные</button>
+        <button data-filter="cancelled" aria-pressed="false">Отменённые</button>
+      </div>
+      <div id="list" aria-live="polite"></div>
+    </section>
+    <aside class="chat" aria-label="Чат с помощником">
+      <div class="chat-head">
+        <i data-icon="spark"></i><h2>Помощник</h2>
+        <button class="icon-btn" id="reset" title="Новый чат" aria-label="Новый чат"><i data-icon="new"></i></button>
+      </div>
+      <div id="welcome">
+        <div class="intro">
+          <svg viewBox="0 0 160 123" class="star" aria-hidden="true">
+            <defs>
+              <linearGradient id="a" x1="0" x2=".95" y1=".1" y2=".85">
+                <stop stop-color="#b2ecff"/><stop offset=".34" stop-color="#8597ff"/><stop offset=".7" stop-color="#5252fa"/><stop offset="1" stop-color="#3024ce"/>
+              </linearGradient>
+              <linearGradient id="b" x1=".2" y1=".08" x2=".85" y2=".79">
+                <stop stop-color="#fff" stop-opacity=".85"/><stop offset=".47" stop-color="#d0cbff" stop-opacity=".35"/><stop offset="1" stop-color="#3528bc" stop-opacity=".6"/>
+              </linearGradient>
+              <radialGradient id="l"><stop stop-color="#667aff" stop-opacity=".33"/><stop offset="1" stop-color="#7e8dff" stop-opacity="0"/></radialGradient>
+            </defs>
+            <ellipse cx="78" cy="111" rx="43" ry="6" fill="url(#l)"/>
+            <g transform="rotate(10 77 57)">
+              <path d="M70 14Q76 -1 82 14C89 36 96 44 117 50Q132 56 117 62C96 68 89 76 82 98Q76 113 70 98C63 76 56 68 35 62Q20 56 35 50C56 44 63 36 70 14" fill="url(#a)"/>
+              <path d="M76 7Q80 49 125 56Q83 58 76 105Q70 63 27 56Q70 54 76 7" fill="url(#b)"/>
+              <path d="M76 7Q78 50 125 56Q82 55 76 105Q76 61 76 56Z" fill="#4a36ee" opacity=".3"/>
+            </g>
+            <path d="M121 8q2 15 16 17-14 3-16 17-3-14-17-17 14-2 17-17" fill="url(#a)"/>
+            <path d="M29 70q2 12 13 14-11 2-13 13-2-11-13-13 11-2 13-14" fill="url(#a)"/>
+          </svg>
+          <h3 id="greeting">Привет, Алиса!</h3>
+          <p>Помогу найти заказ, проверить статус<br>и посчитать расходы.</p>
+        </div>
+        <div id="suggestions">
+          <button><i data-icon="truck"></i><span>Где мой последний заказ?</span><i data-icon="arrow"></i></button>
+          <button><i data-icon="bag"></i><span>Какие заказы можно забрать?</span><i data-icon="arrow"></i></button>
+          <button><i data-icon="wallet"></i><span>Сколько потрачено на заказы?</span><i data-icon="arrow"></i></button>
+        </div>
+      </div>
+      <div id="messages" role="log" aria-live="polite" hidden></div>
+      <form id="composer">
+        <textarea id="prompt" rows="2" maxlength="2000" aria-label="Вопрос помощнику" placeholder="Спросите о заказе…"></textarea>
+        <div class="actions">
+          <span class="engine"><span class="dot"></span><span id="engine-label"></span></span>
+          <button type="submit" id="send" disabled aria-label="Отправить сообщение"><i data-icon="up"></i></button>
+        </div>
+      </form>
+    </aside>
+  </main>
+  <dialog id="modal" aria-labelledby="modal-heading">
+    <div class="dialog-head"><h2 id="modal-heading"></h2><button class="icon-btn" id="close" aria-label="Закрыть"><i data-icon="x"></i></button></div>
+    <div id="modal-content"></div>
+  </dialog>
+</body>
+</html>
